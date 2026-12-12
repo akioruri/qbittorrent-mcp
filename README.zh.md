@@ -9,7 +9,9 @@
 | 类别       | 工具                                                                                                             |
 | ---------- | ---------------------------------------------------------------------------------------------------------------- |
 | 种子管理   | `add_magnet`、`add_torrent`、`delete_torrent`、`pause_torrent`、`resume_torrent`、`get_torrent_list`             |
-| 种子详情   | `get_torrent_trackers`、`add_trackers_to_torrent`、`add_torrent_tags`                                            |
+| 种子详情   | `get_torrent_trackers`、`add_trackers_to_torrent`                                                               |
+| 标签       | `get_tags`、`create_tags`、`delete_tags`、`add_torrent_tags`、`remove_torrent_tags`                              |
+| 下载分类   | `get_categories`、`create_category`、`edit_category`、`remove_categories`、`set_torrent_category`               |
 | 文件管理   | `get_torrent_files`、`rename_torrent`、`rename_torrent_file`、`rename_torrent_folder`、`batch_rename`            |
 | 文件优先级 | `set_file_priority`                                                                                              |
 | 限速       | `set_global_download_limit`、`set_global_upload_limit`、`set_torrent_download_limit`、`set_torrent_upload_limit` |
@@ -97,11 +99,15 @@ uv run qbittorrent-mcp
 - "把全局上传限速设为 1 MB/s"
 - "查看某个种子的文件列表，把第一个文件改名为 `movie.mkv`"
 - "搜索 Ubuntu 24.04，列出做种数最多的前几个结果"
+- “列出 `Linux` 下载分类下带 `review` 标签的种子”
 
 ## 注意事项
 
 - `add_magnet(magnet)` 每次接受一条 `xt` 中含有效 BitTorrent 哈希的 `magnet:?` 链接。工具拒绝原始换行和控制字符，原样传递磁链，保存目录和启动行为沿用 qBittorrent 默认设置。收到 HTTP 202 后，工具按 info hash 查询任务，查到匹配项才报告已创建。元数据和下载状态可在种子列表中查看。
 - 本地 `.torrent` 文件使用 `add_torrent(query)`。
+- `get_tags` 和 `get_categories` 以 JSON 返回全局标签和下载分类。`get_torrent_list(category, tag)` 显示每个种子的分类和标签。省略某个筛选参数表示不限该字段，传空字符串可查找未分类或无标签的种子。
+- 标签工具接收逗号分隔的标签名。`remove_torrent_tags` 解除指定种子的标签，`tags` 为空字符串时清空这些种子的所有标签。`delete_tags` 会从全局删除指定标签。
+- `create_category` 可指定 qBittorrent 主机上的 `save_path`。`edit_category` 修改保存路径，`remove_categories` 接收分类名称数组。`set_torrent_category` 的 `category` 传空字符串可以清除种子分类。使用自动种子管理时，修改种子分类或分类保存路径可能会移动文件。
 - `delete_torrent` 设置 `delete_files=True` 时会永久删除已下载的文件；`hashes` 为 `all` 时会删除全部种子。执行前请确认。
 - `rename_torrent_file` 的 `old_path` 必须与种子内的相对路径完全一致（包括目录），可先用 `get_torrent_files` 获取。
 - `rename_torrent_folder` 用于重命名种子内的文件夹，需要 qBittorrent v4.4.0 及以上版本；`old_path` 必须是种子内已存在的文件夹相对路径。

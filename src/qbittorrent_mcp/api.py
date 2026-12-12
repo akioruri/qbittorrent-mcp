@@ -967,21 +967,137 @@ async def add_torrent_tags_api(
         return f"Error: {e!s}"
 
 
+async def _torrent_metadata_request(
+    endpoint: str,
+    host: str,
+    username: str,
+    password: str,
+    *,
+    data: dict[str, str] | None = None,
+    success: str = "",
+) -> str:
+    try:
+        cookies = await login_to_qbittorrent(username, password, host)
+        if not cookies:
+            return LOGIN_FAILED
+
+        url = f"{host}/api/v2/torrents/{endpoint}"
+        async with httpx.AsyncClient(cookies=cookies) as client:
+            if data is None:
+                response = await client.get(url)
+            else:
+                response = await client.post(url, data=data, headers=FORM_HEADERS)
+            response.raise_for_status()
+            if data is None:
+                return json.dumps(response.json(), ensure_ascii=False)
+            return success
+    except httpx.HTTPStatusError as error:
+        detail = error.response.text.strip()
+        status = f"HTTP {error.response.status_code}"
+        return f"Error: {status}: {detail}" if detail else f"Error: {status}"
+    except API_ERRORS as error:
+        return f"Error: {error!s}"
+
+
+async def get_tags_api(host: str, username: str, password: str) -> str:
+    return await _torrent_metadata_request("tags", host, username, password)
+
+
+async def create_tags_api(tags: str, host: str, username: str, password: str) -> str:
+    return await _torrent_metadata_request(
+        "createTags", host, username, password,
+        data={"tags": tags}, success=f"Tag creation request accepted: {tags}",
+    )
+
+
+async def delete_tags_api(tags: str, host: str, username: str, password: str) -> str:
+    return await _torrent_metadata_request(
+        "deleteTags", host, username, password,
+        data={"tags": tags}, success=f"Tag deletion request accepted: {tags}",
+    )
+
+
+async def remove_torrent_tags_api(
+    hashes: str, tags: str, host: str, username: str, password: str
+) -> str:
+    return await _torrent_metadata_request(
+        "removeTags", host, username, password,
+        data={"hashes": hashes, "tags": tags}, success="Tag removal request accepted",
+    )
+
+
+async def get_categories_api(host: str, username: str, password: str) -> str:
+    return await _torrent_metadata_request("categories", host, username, password)
+
+
+async def create_category_api(
+    category: str, save_path: str, host: str, username: str, password: str
+) -> str:
+    return await _torrent_metadata_request(
+        "createCategory", host, username, password,
+        data={"category": category, "savePath": save_path},
+        success=f"Created category: {category}",
+    )
+
+
+async def edit_category_api(
+    category: str, save_path: str, host: str, username: str, password: str
+) -> str:
+    return await _torrent_metadata_request(
+        "editCategory", host, username, password,
+        data={"category": category, "savePath": save_path},
+        success=f"Updated save path for category: {category}",
+    )
+
+
+async def remove_categories_api(
+    categories: list[str], host: str, username: str, password: str
+) -> str:
+    if not categories or any(not name.strip() or "\n" in name for name in categories):
+        return "Error: Provide one or more non-empty category names without newlines"
+
+    return await _torrent_metadata_request(
+        "removeCategories", host, username, password,
+        data={"categories": "\n".join(categories)},
+        success="Category removal request accepted",
+    )
+
+
+async def set_torrent_category_api(
+    hashes: str, category: str, host: str, username: str, password: str
+) -> str:
+    return await _torrent_metadata_request(
+        "setCategory", host, username, password,
+        data={"hashes": hashes, "category": category},
+        success="Torrent category change request accepted",
+    )
+
+
 async def get_torrent_list_api(
-    host: str = "", username: str = "", password: str = ""
+    host: str = "",
+    username: str = "",
+    password: str = "",
+    *,
+    category: str | None = None,
+    tag: str | None = None,
 ) -> str:
     """
     Get torrent list
     """
-    cookies = await login_to_qbittorrent(username, password, host)
-    if not cookies:
-        return LOGIN_FAILED
-
     try:
-        async with httpx.AsyncClient() as client:
+        cookies = await login_to_qbittorrent(username, password, host)
+        if not cookies:
+            return LOGIN_FAILED
+
+        params = {
+            key: value
+            for key, value in (("category", category), ("tag", tag))
+            if value is not None
+        }
+        async with httpx.AsyncClient(cookies=cookies) as client:
             response = await client.get(
                 f"{host}/api/v2/torrents/info",
-                cookies=cookies,
+                params=params,
                 headers={"Accept": "*/*"},
             )
 
@@ -1008,7 +1124,9 @@ async def get_torrent_list_api(
                     f"[{state}] {name}\n"
                     f"  Progress: {progress:.1f}% | Size: {size_gb:.2f} GB\n"
                     f"  DL: {dl_kb:.1f} KB/s | UP: {up_kb:.1f} KB/s\n"
-                    f"  Hash: {hash_val}"
+                    f"  Hash: {hash_val}\n"
+                    f"  Category: {t.get('category') or '(uncategorized)'}\n"
+                    f"  Tags: {t.get('tags') or '(untagged)'}"
                 )
             return "\n\n".join(results)
     except API_ERRORS as e:

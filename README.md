@@ -9,7 +9,9 @@ An [MCP](https://modelcontextprotocol.io) server that manages torrents through t
 | Category           | Tools                                                                                                            |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | Torrent management | `add_magnet`, `add_torrent`, `delete_torrent`, `pause_torrent`, `resume_torrent`, `get_torrent_list`             |
-| Torrent details    | `get_torrent_trackers`, `add_trackers_to_torrent`, `add_torrent_tags`                                            |
+| Torrent details    | `get_torrent_trackers`, `add_trackers_to_torrent`                                                               |
+| Tags               | `get_tags`, `create_tags`, `delete_tags`, `add_torrent_tags`, `remove_torrent_tags`                              |
+| Download categories | `get_categories`, `create_category`, `edit_category`, `remove_categories`, `set_torrent_category`               |
 | File management    | `get_torrent_files`, `rename_torrent`, `rename_torrent_file`, `rename_torrent_folder`, `batch_rename`            |
 | File priority      | `set_file_priority`                                                                                              |
 | Speed limits       | `set_global_download_limit`, `set_global_upload_limit`, `set_torrent_download_limit`, `set_torrent_upload_limit` |
@@ -97,11 +99,15 @@ Describe what you need in natural language, for example:
 - "Set the global upload limit to 1 MB/s"
 - "Show the files of a torrent and rename the first one to `movie.mkv`"
 - "Search for Ubuntu 24.04 and list the results with the most seeders"
+- "List torrents in the `Linux` download category with the `review` tag"
 
 ## Notes
 
 - `add_magnet(magnet)` takes one `magnet:?` URI with a valid BitTorrent hash in `xt`. It rejects raw newlines and control characters and passes the original URI to qBittorrent with its default save location and start settings. If qBittorrent returns HTTP 202, the tool checks for the torrent by info hash and confirms creation only when it finds a match. Check the torrent list for metadata and download status.
 - Use `add_torrent(query)` for local `.torrent` files.
+- `get_tags` and `get_categories` return the global tags and download categories as JSON. `get_torrent_list(category, tag)` shows each torrent's category and tags. Omit a filter to match any value, or pass an empty string to find uncategorized or untagged torrents.
+- Tag tools take comma-separated names. `remove_torrent_tags` removes assignments from the selected torrents, with an empty `tags` value clearing all their tags. `delete_tags` removes the named tags globally.
+- `create_category` accepts an optional `save_path` on the qBittorrent host. `edit_category` updates that path, and `remove_categories` accepts an array of category names. Use `set_torrent_category` with an empty `category` to clear a torrent's category. Changing a category or its save path can move files when Automatic Torrent Management applies.
 - `delete_torrent` with `delete_files=True` permanently deletes downloaded files, and `hashes` set to `all` deletes every torrent. Double-check before running.
 - The `old_path` of `rename_torrent_file` must exactly match the file's relative path inside the torrent, including directories. Use `get_torrent_files` to get it.
 - `rename_torrent_folder` renames a folder inside a torrent and requires qBittorrent v4.4.0 or later. `old_path` must be an existing folder path relative to the torrent root.

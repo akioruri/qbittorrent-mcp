@@ -8,12 +8,20 @@ from .api import (
     add_torrent_tags_api,
     add_trackers_to_torrent_api,
     batch_rename_api,
+    create_category_api,
+    create_tags_api,
+    delete_tags_api,
     delete_torrent_api,
+    edit_category_api,
     get_application_version_api,
+    get_categories_api,
+    get_tags_api,
     get_torrent_files_api,
     get_torrent_list_api,
     get_torrent_trackers_urls,
     pause_torrent_api,
+    remove_categories_api,
+    remove_torrent_tags_api,
     rename_torrent_api,
     rename_torrent_file_api,
     rename_torrent_folder_api,
@@ -22,6 +30,7 @@ from .api import (
     set_file_priority_api,
     set_global_download_limit_api,
     set_global_upload_limit_api,
+    set_torrent_category_api,
     set_torrent_download_limit_api,
     set_torrent_upload_limit_api,
 )
@@ -354,8 +363,8 @@ async def add_torrent_tags(hash: str, tags: str) -> str:
     Add torrent tags
 
     Args:
-        hash: Torrent hash value
-        tags: Tag list, multiple tags separated by comma
+        hash: One torrent hash, multiple hashes separated by |, or 'all'.
+        tags: Tag names separated by commas.
 
     Returns:
         Result message of adding torrent tags
@@ -366,12 +375,105 @@ async def add_torrent_tags(hash: str, tags: str) -> str:
 
 
 @app.tool()
-async def get_torrent_list() -> str:
+async def get_tags() -> str:
+    """List all qBittorrent tags as a JSON array."""
+    return await get_tags_api(DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD)
+
+
+@app.tool()
+async def create_tags(tags: str) -> str:
+    """Create global tags. Separate multiple tag names with commas."""
+    return await create_tags_api(tags, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD)
+
+
+@app.tool()
+async def delete_tags(tags: str) -> str:
+    """Delete global tags and remove them from every torrent. Separate names with commas."""
+    return await delete_tags_api(tags, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD)
+
+
+@app.tool()
+async def remove_torrent_tags(hashes: str, tags: str) -> str:
     """
-    Get torrent list
+    Remove tag assignments from torrents.
+
+    Args:
+        hashes: One torrent hash, multiple hashes separated by |, or 'all'.
+        tags: Tag names separated by commas. An empty string removes all tags from the selected torrents.
+    """
+    return await remove_torrent_tags_api(
+        hashes, tags, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD
+    )
+
+
+@app.tool()
+async def get_categories() -> str:
+    """List qBittorrent download categories and their settings as a JSON object."""
+    return await get_categories_api(DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD)
+
+
+@app.tool()
+async def create_category(category: str, save_path: str = "") -> str:
+    """
+    Create a qBittorrent download category.
+
+    Args:
+        category: Name of the new category.
+        save_path: Save path on the qBittorrent host. Leave empty for the default path.
+    """
+    return await create_category_api(
+        category, save_path, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD
+    )
+
+
+@app.tool()
+async def edit_category(category: str, save_path: str) -> str:
+    """
+    Update a category's save path. Automatic Torrent Management may relocate files.
+
+    Args:
+        category: Name of the existing category.
+        save_path: Save path on the qBittorrent host. Use an empty string to reset it.
+    """
+    return await edit_category_api(
+        category, save_path, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD
+    )
+
+
+@app.tool()
+async def remove_categories(categories: list[str]) -> str:
+    """Remove the named categories and clear their torrent assignments."""
+    return await remove_categories_api(
+        categories, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD
+    )
+
+
+@app.tool()
+async def set_torrent_category(hashes: str, category: str) -> str:
+    """
+    Set the download category of torrents. Automatic Torrent Management may relocate files.
+
+    Args:
+        hashes: One torrent hash, multiple hashes separated by |, or 'all'.
+        category: Name of an existing category. Use an empty string to clear the category.
+    """
+    return await set_torrent_category_api(
+        hashes, category, DEFAULT_HOST, DEFAULT_USERNAME, DEFAULT_PASSWORD
+    )
+
+
+@app.tool()
+async def get_torrent_list(category: str | None = None, tag: str | None = None) -> str:
+    """
+    List torrents with their categories and tags.
+
+    Args:
+        category: Filter by download category. Use an empty string for uncategorized torrents.
+        tag: Filter by tag. Use an empty string for untagged torrents.
     """
     return await get_torrent_list_api(
-        host=DEFAULT_HOST, username=DEFAULT_USERNAME, password=DEFAULT_PASSWORD
+        host=DEFAULT_HOST, username=DEFAULT_USERNAME, password=DEFAULT_PASSWORD,
+        category=category, tag=tag,
     )
 
 
